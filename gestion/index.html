@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestion commerciale SYSCOHADA</title>
+<meta name="description" content="Gestion commerciale (devis, factures, achats, stock, règlements) avec comptabilité conforme au SYSCOHADA révisé.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="barre" id="barre">
+    <div class="marque">
+      <div class="logo">GC</div>
+      <div><strong id="nom-societe">Gestion commerciale</strong><span id="exercice-cours">SYSCOHADA révisé</span></div>
+    </div>
+    <nav id="nav">
+      <a href="#/accueil" data-route="accueil">Tableau de bord</a>
+      <div class="groupe">Gestion commerciale</div>
+      <a href="#/ventes" data-route="ventes">Ventes</a>
+      <a href="#/achats" data-route="achats">Achats</a>
+      <a href="#/reglements" data-route="reglements">Règlements &amp; trésorerie</a>
+      <a href="#/tiers" data-route="tiers">Clients &amp; fournisseurs</a>
+      <a href="#/articles" data-route="articles">Articles &amp; stock</a>
+      <div class="groupe">Comptabilité</div>
+      <a href="#/ecritures" data-route="ecritures">Journaux &amp; saisie</a>
+      <a href="#/grand-livre" data-route="grand-livre">Grand livre</a>
+      <a href="#/balance" data-route="balance">Balance</a>
+      <a href="#/bilan" data-route="bilan">Bilan</a>
+      <a href="#/resultat" data-route="resultat">Compte de résultat</a>
+      <a href="#/tva" data-route="tva">TVA</a>
+      <a href="#/plan" data-route="plan">Plan comptable</a>
+      <div class="groupe">Dossier</div>
+      <a href="#/parametres" data-route="parametres">Paramètres &amp; clôture</a>
+    </nav>
+  </aside>
+  <div>
+    <header class="entete-mobile">
+      <button id="menu" aria-label="Ouvrir le menu">☰</button>
+      <strong id="nom-societe-mobile">Gestion commerciale</strong>
+    </header>
+    <main class="contenu" id="vue"></main>
+  </div>
+</div>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="impression"></div>
+<datalist id="dl-comptes"></datalist>
+<script src="compta.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
