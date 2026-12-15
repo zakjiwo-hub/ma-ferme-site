@@ -5,6 +5,9 @@
   const CLE = 'gestion-syscohada-v1';
   let S = null;
   const UI = { du: '', au: '' };
+  // Pont vers l'application mobile (Expo / React Native WebView), absent dans un navigateur.
+  const RN = window.ReactNativeWebView || null;
+  const versNatif = (msg) => RN && RN.postMessage(JSON.stringify(msg));
 
   /* ------------------------------------------------------------------ */
   /* Utilitaires d'affichage                                              */
@@ -32,11 +35,14 @@
   }
 
   function sauver() {
-    try { localStorage.setItem(CLE, JSON.stringify(S)); } catch (e) { toast("Impossible d'enregistrer dans ce navigateur : " + e.message, true); }
+    const json = JSON.stringify(S);
+    try { localStorage.setItem(CLE, json); } catch (e) { if (!RN) toast("Impossible d'enregistrer dans ce navigateur : " + e.message, true); }
+    if (RN) { clearTimeout(sauver.t); sauver.t = setTimeout(() => versNatif({ type: 'save', data: json }), 300); }
   }
   function charger() {
     let d = null;
     try { d = JSON.parse(localStorage.getItem(CLE) || 'null'); } catch (e) { d = null; }
+    if (!d && window.__ETAT_NATIF__) { try { d = JSON.parse(window.__ETAT_NATIF__); } catch (e) { d = null; } }
     S = C.load(d);
     if (!d) S.nouveau = true;
     initPeriode();
@@ -60,6 +66,7 @@
   }
 
   function telecharger(nom, contenu, type) {
+    if (RN) return versNatif({ type: 'download', name: nom, content: contenu, mime: (type || 'text/plain').split(';')[0] });
     const blob = new Blob([contenu], { type: type || 'text/plain;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = nom;
@@ -438,6 +445,7 @@
       ${rs.map((r) => `<tr><td>${fr(r.date)}</td><td>${r.tresorerie} – ${esc(C.intitule(r.tresorerie))}</td><td>${esc(r.reference || '')}</td><td class="n">${fmt(r.montant)}</td><td>${r.annule ? '<span class="badge rouge">annulé</span>' : ''}</td></tr>`).join('')}</tbody></table></div>`;
   }
   function imprimer(html) {
+    if (RN) return versNatif({ type: 'print', html: `<div class="impression">${html}</div>` });
     const z = $('#impression');
     z.innerHTML = html;
     document.body.classList.add('imprime-piece');
@@ -1011,27 +1019,32 @@
         <p class="doux">Les données sont stockées dans ce navigateur uniquement. Exportez régulièrement une sauvegarde : elle permet aussi de transférer le dossier sur un autre appareil.</p>
         <div class="actions">
           <button class="primaire" data-act="export-json">Télécharger une sauvegarde</button>
-          <label class="btn">Restaurer une sauvegarde<input type="file" id="import-json" accept="application/json,.json" hidden></label>
+          ${RN ? '<button data-act="import-natif">Restaurer une sauvegarde</button>' : '<label class="btn">Restaurer une sauvegarde<input type="file" id="import-json" accept="application/json,.json" hidden></label>'}
           <button data-act="export-ecritures-tout">Exporter toutes les écritures (CSV)</button>
           <button data-act="demo">Charger la démonstration</button>
           <button class="danger" data-act="reset">Effacer toutes les données</button>
         </div>
       </div>`;
   };
+  function restaurer(texte) {
+    try {
+      const d = JSON.parse(texte);
+      if (!d || !d.societe || !Array.isArray(d.ecritures)) throw new Error('Fichier de sauvegarde non reconnu.');
+      confirmer('Restaurer la sauvegarde', `Remplacer toutes les données actuelles par la sauvegarde « ${esc(d.societe.nom)} » (${d.ecritures.length} écritures) ?`, 'Restaurer', () => {
+        S = C.load(d); initPeriode(); sauver(); rendre(); toast('Sauvegarde restaurée.');
+      });
+    } catch (err) { toast(err.message === 'Fichier de sauvegarde non reconnu.' ? err.message : 'Fichier illisible : ce n\'est pas une sauvegarde JSON.', true); }
+  }
+  window.__restaurer = restaurer;
+  window.__toast = toast;
   PAGES.parametres.apres = () => {
-    $('#import-json').onchange = (e) => {
+    const inp = $('#import-json');
+    if (!inp) return;
+    inp.onchange = (e) => {
       const f = e.target.files[0];
       if (!f) return;
       const rd = new FileReader();
-      rd.onload = () => {
-        try {
-          const d = JSON.parse(rd.result);
-          if (!d || !d.societe || !Array.isArray(d.ecritures)) throw new Error('Fichier de sauvegarde non reconnu.');
-          confirmer('Restaurer la sauvegarde', `Remplacer toutes les données actuelles par la sauvegarde « ${esc(d.societe.nom)} » (${d.ecritures.length} écritures) ?`, 'Restaurer', () => {
-            S = C.load(d); initPeriode(); sauver(); rendre(); toast('Sauvegarde restaurée.');
-          });
-        } catch (err) { toast(err.message, true); }
-      };
+      rd.onload = () => restaurer(rd.result);
       rd.readAsText(f);
     };
   };
@@ -1061,7 +1074,8 @@
     'periode-exercice': () => { initPeriode(); rendre(); },
     'periode-mois': () => { [UI.du, UI.au] = moisBornes(0); rendre(); },
     'periode-mois-prec': () => { [UI.du, UI.au] = moisBornes(-1); rendre(); },
-    'imprimer-page': () => window.print(),
+    'imprimer-page': () => (RN ? versNatif({ type: 'print', html: `<main class="contenu impression">${$('#vue').innerHTML}</main>` }) : window.print()),
+    'import-natif': () => versNatif({ type: 'import' }),
     demo: () => confirmer('Données de démonstration', 'Remplacer toutes les données actuelles par un dossier de démonstration ?', 'Charger', () => {
       S = C.demo(); initPeriode(); sauver(); rendre(); toast('Dossier de démonstration chargé.');
     }),
@@ -1162,7 +1176,10 @@
   });
   dlg().addEventListener('click', (e) => { if (e.target === dlg()) fermer(); });
   $('#menu').onclick = () => $('#barre').classList.toggle('ouverte');
-  window.addEventListener('hashchange', rendre);
+  window.addEventListener('hashchange', () => { fermer(); rendre(); });
+  // Signale au téléphone si une fenêtre est ouverte : le bouton retour la ferme d'abord.
+  new MutationObserver(() => versNatif({ type: 'dialog', open: dlg().open })).observe(dlg(), { attributes: true, attributeFilter: ['open'] });
+  window.__fermerDialogue = fermer;
   window.addEventListener('storage', (e) => { if (e.key === CLE) { charger(); rendre(); } });
 
   charger();
